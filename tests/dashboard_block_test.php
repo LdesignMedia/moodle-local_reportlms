@@ -127,7 +127,7 @@ final class dashboard_block_test extends \advanced_testcase {
         $mine = array_values(dashboard_block::instances())[0];
 
         // Age it: an older release wrote a body without the settings cog.
-        $config = unserialize(base64_decode($mine->configdata));
+        $config = unserialize_object(base64_decode($mine->configdata));
         $config->text = '<div class="local-reportlms-block">'
             . '<a href="/local/reportlms/view.php">Open the report</a></div>';
         $DB->set_field(
@@ -140,7 +140,7 @@ final class dashboard_block_test extends \advanced_testcase {
         $this->assertSame(1, dashboard_block::refresh());
 
         $updated = $DB->get_record('block_instances', ['id' => $mine->id]);
-        $text = unserialize(base64_decode($updated->configdata))->text;
+        $text = unserialize_object(base64_decode($updated->configdata))->text;
 
         $this->assertStringContainsString('local-reportlms-cog', $text);
         $this->assertStringContainsString('/local/reportlms/view.php', $text);
@@ -169,7 +169,7 @@ final class dashboard_block_test extends \advanced_testcase {
 
         $instances = dashboard_block::instances();
         $instance = reset($instances);
-        $text = unserialize(base64_decode($instance->configdata))->text;
+        $text = unserialize_object(base64_decode($instance->configdata))->text;
 
         $this->assertStringContainsString('/local/reportlms/admin.php', $text);
         $this->assertStringNotContainsString('/admin/settings.php', $text);
