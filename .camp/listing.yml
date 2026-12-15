@@ -1,0 +1,26 @@
+name: Report LMS
+summary: Connect Moodle to Report LMS for training dashboards covering completion, overdue training, attempts and certificates by department.
+description: |
+  Managers can track training progress and certificate expiry for the people
+  in their part of the organisation. An optional front page block links to
+  the dashboard.
+
+  The plugin connects to the external Report LMS service. It sends coded
+  learner identifiers and training results. Moodle supplies learner names
+  in the manager's browser. The setup page explains what leaves your site
+  before you connect.
+
+  The plugin is free. The hosted dashboards require a site licence and a
+  paid subscription after the free trial. See [plans and pricing](https://reportlms.com/pricing).
+labels:
+  - paid-service
+  - external-account
+category: Reporting
+screenshots:
+  - path: .github/assets/dashboard.png
+    caption: Training dashboard
+  - path: .github/assets/setup.png
+    caption: Connecting Moodle to Report LMS
+links:
+  docs: https://github.com/LdesignMedia/moodle-local_reportlms#readme
+  issues: https://github.com/LdesignMedia/moodle-local_reportlms/issues
