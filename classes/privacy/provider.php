@@ -94,19 +94,32 @@ class provider implements
 
         // The part that leaves the site, declared even though it carries no
         // names: a coded identifier is pseudonymous, not anonymous, because
-        // this site keeps the key that reverses it.
+        // this site keeps the key that reverses it. Every field the push sends
+        // is listed under the name it travels with, so privacy_metadata_test
+        // can hold this list against a real push.
+        $fields = [
+            // Who.
+            'learner_pid', 'learners', 'uncounted', 'departures', 'counted', 'active', 'auth', 'function',
+            // Enrolment and course completion.
+            'course_ref', 'enrolled_at', 'due_at', 'status', 'completed_at',
+            // Activities, tests and grades.
+            'activity_ref', 'kind', 'summative', 'attempts', 'last_attempt_at', 'grade', 'grade_max',
+            // Certificates.
+            'issued_at', 'expires_at',
+            // Courses and activities, so the report is readable.
+            'title', 'category_ref', 'measurable', 'created_at',
+            // The organisation as stated on this site.
+            'node_id', 'parent_id', 'manager_pid',
+            // The site itself.
+            'contact_email', 'privacy_acknowledged_at',
+        ];
+
         $collection->add_external_location_link(
             'reportlms',
-            [
-                'learner_pid' => 'privacy:metadata:reportlms:learner_pid',
-                'course_ref' => 'privacy:metadata:reportlms:course_ref',
-                'status' => 'privacy:metadata:reportlms:status',
-                'grade' => 'privacy:metadata:reportlms:grade',
-                'attempts' => 'privacy:metadata:reportlms:attempts',
-                'last_attempt_at' => 'privacy:metadata:reportlms:last_attempt_at',
-                'node_id' => 'privacy:metadata:reportlms:node_id',
-                'contact_email' => 'privacy:metadata:reportlms:contact_email',
-            ],
+            array_combine($fields, array_map(
+                static fn(string $field): string => 'privacy:metadata:reportlms:' . $field,
+                $fields
+            )),
             'privacy:metadata:reportlms'
         );
 
