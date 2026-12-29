@@ -66,6 +66,30 @@ class profile_fields {
     ];
 
     /**
+     * The profile fields whose values this person may not see on others.
+     *
+     * Moodle's own rule for somebody else's profile: a field visible to everyone
+     * is open, any other needs moodle/user:viewalldetails.
+     *
+     * @return array<int, int> Field ids, keyed by themselves.
+     */
+    public static function hidden_ids(): array {
+        global $CFG, $DB;
+
+        // For PROFILE_VISIBLE_ALL.
+        require_once($CFG->dirroot . '/user/profile/lib.php');
+
+        if (has_capability('moodle/user:viewalldetails', \context_system::instance())) {
+            return [];
+        }
+
+        $ids = $DB->get_fieldset_select('user_info_field', 'id', 'visible <> ?', [PROFILE_VISIBLE_ALL]);
+        $ids = array_map('intval', $ids);
+
+        return array_combine($ids, $ids);
+    }
+
+    /**
      * Create the category and the fields, idempotently.
      *
      * A field whose shortname already exists is left exactly as it is: not

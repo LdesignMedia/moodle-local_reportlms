@@ -205,7 +205,11 @@ if ($action !== '') {
              * it straight back on the next read, and the box could not be used
              * to say anything the sources did not already say.
              */
-            mapping::save_sources($nodeid, $sources);
+            try {
+                mapping::save_sources($nodeid, $sources);
+            } catch (\moodle_exception $e) {
+                redirect($returnurl, s($e->getMessage()), null, \core\output\notification::NOTIFY_ERROR);
+            }
 
             /*
              * Compared against every row this unit holds, not only the typed
@@ -646,6 +650,15 @@ if ($openunit && isset($nodes[$openunit])) {
         $typeparams += $excludeparams;
     }
 
+    // Nor a field this person may not see on somebody's profile.
+    $hiddenfields = \local_reportlms\local\profile_fields::hidden_ids();
+
+    if ($hiddenfields) {
+        [$hiddenin, $hiddenparams] = $DB->get_in_or_equal($hiddenfields, SQL_PARAMS_NAMED, 'hid', false);
+        $excludesql .= " AND f.id {$hiddenin}";
+        $typeparams += $hiddenparams;
+    }
+
     $sql = "SELECT DISTINCT f.id AS fieldid, f.name AS fieldname, {$datacolumn} AS value
               FROM {user_info_data} d
               JOIN {user_info_field} f ON f.id = d.fieldid
@@ -684,6 +697,7 @@ if ($openunit && isset($nodes[$openunit])) {
         'groupids' => [],
         'profilevalues' => [],
     ];
+    $hashiddensource = false;
 
     foreach (mapping::sources_of($openunit) as $source) {
         switch ($source->itemtype) {
@@ -700,6 +714,11 @@ if ($openunit && isset($nodes[$openunit])) {
                 $selectedsources['groupids'][] = (int) $source->itemid;
                 break;
             case 'profilefield':
+                if (isset($hiddenfields[(int) $source->itemid])) {
+                    $hashiddensource = true;
+                    break;
+                }
+
                 $selectedsources['profilevalues'][] = $source->itemid . ':' . $source->itemvalue;
                 break;
         }
@@ -719,6 +738,10 @@ if ($openunit && isset($nodes[$openunit])) {
         get_string('manage:sources_help', 'local_reportlms'),
         'alert alert-info'
     );
+
+    if ($hashiddensource) {
+        echo html_writer::div(get_string('manage:hiddensource', 'local_reportlms'), 'alert alert-secondary');
+    }
 
     (new \local_reportlms\form\place_person($pageurl->out(false), [
         'nodeid' => $openunit,

@@ -583,8 +583,8 @@ class mapping {
             foreach (self::people_by_source($itemtype, $typerows) as $userid => $sourceids) {
                 foreach ($sourceids as $sourceid) {
                     if (!isset($names[$sourceid])) {
-                        // Its course, cohort or group is gone. So is the row it
-                        // drew, on the next read.
+                        // Its course, cohort or group is gone, and so is the row it
+                        // drew on the next read. Or the viewer may not see the field.
                         continue;
                     }
 
@@ -714,10 +714,15 @@ class mapping {
             // The value is the interesting half: a unit drawing "Transport" out
             // of a department field is described by "Transport", not by the name
             // of the field it came from.
+            // Left out when the viewer may not see the field: the value would tell
+            // them what is in it for everybody it drew.
+            $hidden = profile_fields::hidden_ids();
             $names = [];
 
             foreach ($rows as $row) {
-                $names[(int) $row->id] = (string) $row->itemvalue;
+                if (!isset($hidden[(int) $row->itemid])) {
+                    $names[(int) $row->id] = (string) $row->itemvalue;
+                }
             }
 
             return $names;
@@ -795,10 +800,14 @@ class mapping {
      * the form is what the unit draws from, and a source that is gone from the
      * form is one somebody removed.
      *
+     * Except a profile field the person saving may not see. It is not on their
+     * form, so it cannot be chosen, and one that is already there stays.
+     *
      * @param int $nodeid
      * @param array $sources Keyed courses|categories|cohorts|groups|profilevalues.
      *
      * @return void
+     * @throws \moodle_exception When a list is too long, or a profile field is hidden from this person.
      */
     public static function save_sources(int $nodeid, array $sources): void {
         global $DB, $USER;
@@ -814,7 +823,13 @@ class mapping {
             }
         }
 
+        $hidden = profile_fields::hidden_ids();
+
         foreach (self::profile_values($sources['profilevalues'] ?? []) as $fieldid => $values) {
+            if (isset($hidden[$fieldid])) {
+                throw new \moodle_exception('manage:fieldhidden', 'local_reportlms');
+            }
+
             foreach ($values as $value) {
                 $wanted['profilefield:' . $fieldid . ':' . $value] = ['profilefield', $fieldid, $value];
             }
@@ -827,6 +842,10 @@ class mapping {
         }
 
         foreach (array_diff_key($existing, $wanted) as $row) {
+            if ($row->itemtype === 'profilefield' && isset($hidden[(int) $row->itemid])) {
+                continue;
+            }
+
             $DB->delete_records('local_reportlms_source', ['id' => $row->id]);
         }
 
