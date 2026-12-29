@@ -88,7 +88,9 @@ $capabilities = [
      * CONTEXT_SYSTEM, because the editor edits the whole tree.
      *
      * RISK_PERSONAL: naming somebody a manager grants them sight of other
-     * people's progress, so this is the capability that hands that out.
+     * people's progress, so this is the capability that hands that out. To
+     * somebody else: naming yourself takes :viewall, so holding this alone never
+     * shows its holder a report.
      */
     'local/reportlms:manage' => [
         'riskbitmask' => RISK_PERSONAL,

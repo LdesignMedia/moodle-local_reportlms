@@ -274,7 +274,7 @@ if ($hassiteconfig) {
                 html_writer::div(get_string('settings:advancedwarning', 'local_reportlms'), 'alert alert-warning')
             ));
 
-            $settings->add(new admin_setting_configtext(
+            $settings->add(new \local_reportlms\admin\setting_baseurl(
                 'local_reportlms/baseurl',
                 get_string('settings:baseurl', 'local_reportlms'),
                 get_string('settings:baseurl_desc', 'local_reportlms'),

@@ -27,6 +27,7 @@ namespace local_reportlms;
 
 use local_reportlms\local\collector\org;
 use local_reportlms\local\mapping;
+use local_reportlms\local\profile_fields;
 use local_reportlms\local\userstate;
 
 /**
@@ -353,6 +354,99 @@ final class sources_test extends \advanced_testcase {
         mapping::save_sources($node, ['profilevalues' => [$field->id . ':Rotterdam']]);
 
         $this->assertSame([(int) $here->id], mapping::members_of($node));
+    }
+
+    /**
+     * Somebody who may edit the organisation, and nothing else.
+     *
+     * @return void
+     */
+    private function become_coordinator(): void {
+        $coordinator = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('local/reportlms:manage', CAP_ALLOW, $roleid, \context_system::instance());
+        role_assign($roleid, $coordinator->id, \context_system::instance());
+
+        $this->setUser($coordinator);
+    }
+
+    /**
+     * Field visibilities, and whether a coordinator may draw from such a field.
+     *
+     * @return array<string, array{0: int, 1: bool}>
+     */
+    public static function visibilities(): array {
+        // The PROFILE_VISIBLE_* values; their file is not loaded when a provider runs.
+        return [
+            'nobody' => [0, false],
+            'the person' => [1, false],
+            'everybody' => [2, true],
+            'the person and teachers' => [3, false],
+        ];
+    }
+
+    /**
+     * A field Moodle hides from somebody is hidden from them here as well.
+     *
+     * @dataProvider visibilities
+     * @param int $visible
+     * @param bool $allowed
+     */
+    public function test_a_coordinator_draws_only_from_fields_they_may_see(int $visible, bool $allowed): void {
+        global $DB;
+
+        $field = $this->make_field('afdeling');
+        $DB->set_field('user_info_field', 'visible', $visible, ['id' => $field->id]);
+        $this->set_value($field, (int) $this->getDataGenerator()->create_user()->id, 'Sick leave');
+        $node = mapping::save_node('Rotterdam', 'department');
+        $this->become_coordinator();
+
+        $this->assertSame(!$allowed, isset(profile_fields::hidden_ids()[$field->id]));
+
+        $refusal = null;
+
+        try {
+            mapping::save_sources($node, ['profilevalues' => [$field->id . ':Sick leave']]);
+        } catch (\moodle_exception $e) {
+            $refusal = $e->errorcode;
+        }
+
+        $this->assertSame($allowed ? null : 'manage:fieldhidden', $refusal);
+        $this->assertCount($allowed ? 1 : 0, mapping::sources_of($node));
+        $this->assertCount($allowed ? 1 : 0, mapping::members_of($node));
+
+        $this->setAdminUser();
+        $this->assertSame([], profile_fields::hidden_ids());
+    }
+
+    /**
+     * What an administrator chose survives a coordinator's save, unnamed.
+     */
+    public function test_a_hidden_source_stays_and_is_not_named(): void {
+        global $DB;
+
+        $field = $this->make_field('afdeling');
+        $DB->set_field('user_info_field', 'visible', PROFILE_VISIBLE_NONE, ['id' => $field->id]);
+        $learner = $this->getDataGenerator()->create_user();
+        $this->set_value($field, (int) $learner->id, 'Sick leave');
+        $course = $this->getDataGenerator()->create_course();
+        $node = mapping::save_node('Rotterdam', 'department');
+
+        $this->setAdminUser();
+        mapping::save_sources($node, ['profilevalues' => [$field->id . ':Sick leave']]);
+        $this->assertSame('Sick leave', mapping::drawn_by($node)[(int) $learner->id][0]['name']);
+
+        $this->become_coordinator();
+        $this->assertSame([], mapping::drawn_by($node));
+
+        mapping::save_sources($node, ['courses' => [(int) $course->id]]);
+        $this->assertCount(2, mapping::sources_of($node));
+        $this->assertSame([(int) $learner->id], mapping::members_of($node));
+
+        // The person who may see it can also take it away.
+        $this->setAdminUser();
+        mapping::save_sources($node, ['courses' => [(int) $course->id]]);
+        $this->assertCount(1, mapping::sources_of($node));
     }
 
     /**

@@ -30,8 +30,8 @@ dashboard adds them in the manager's browser, straight from your own Moodle.
 ## Requirements
 
 - Moodle **4.5, 5.0 or 5.1** and PHP **8.1+**, using a PHP version supported by your Moodle release.
-- A Report LMS free trial or subscription (see [Pricing](#pricing)), outbound HTTPS
-  access and working Moodle cron.
+- The Report LMS free plan or a subscription (see [Pricing](#pricing)), outbound
+  HTTPS access and working Moodle cron.
 
 ## Pricing
 
@@ -39,9 +39,9 @@ The plugin itself is free and open source. The dashboards are served by the
 Report LMS service at [reportlms.com](https://reportlms.com), which needs a licence
 for your site address:
 
-- **Free trial**: 7 days, up to 100 users, no payment details. Request it in the
-  first setup step or on [reportlms.com/pricing](https://reportlms.com/pricing).
-- **Subscription**: after the trial, one plan per site, priced by the number of
+- **Free plan**: up to 100 users, no end date, no payment details. Sign up on
+  [reportlms.com/pricing](https://reportlms.com/pricing).
+- **Subscription**: for more users, one plan per site, priced by the number of
   users, monthly or yearly. Every plan has the same features. See
   [reportlms.com/pricing](https://reportlms.com/pricing).
 
@@ -50,7 +50,7 @@ for your site address:
 1. Install through **Site administration → Plugins → Install plugins**.
 2. Visit **Site administration** to complete the installation or upgrade.
 3. Open **Plugins → Local plugins → Report LMS** and follow the three setup steps:
-   - **Request a licence** for your site address.
+   - **Get a licence** for your site address: the free plan or a subscription.
    - **Read what leaves your site**: the statement shows exactly which data is sent
      and which never is.
    - **Press connect**. The plugin proves the site is yours and receives its keys,
@@ -60,7 +60,7 @@ for your site address:
    `local/reportlms:view` to a role.
 
 <p align="center">
-  <img src=".github/assets/setup.png" alt="Report LMS setup: request a licence, read the statement, connect" width="600">
+  <img src=".github/assets/setup.png" alt="Report LMS setup: get a licence, read the statement, connect" width="600">
 </p>
 
 For manual installation, place the plugin in `local/reportlms` on Moodle 4.5 and 5.0,

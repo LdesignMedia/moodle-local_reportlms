@@ -181,7 +181,8 @@ class push_batch extends \core\task\scheduled_task {
             try {
                 $certificates += source_sweep::sweep($key, $source);
             } catch (\dml_exception $e) {
-                mtrace('Report LMS: could not check ' . $source['table'] . ' for new certificates: ' . $e->getMessage());
+                mtrace('Report LMS: could not check ' . $source['table'] . ' for new certificates: '
+                    . self::single_line($e->getMessage()));
             }
         }
 
@@ -203,7 +204,7 @@ class push_batch extends \core\task\scheduled_task {
                 // flags stay dirty; returning lets the task retry on its normal
                 // slot instead of failing into Moodle's exponential backoff,
                 // which would stall every push for hours over a transient.
-                mtrace('Report LMS push refused before sending: ' . $e->getMessage());
+                mtrace('Report LMS push refused before sending: ' . self::single_line($e->getMessage()));
 
                 return;
             }
@@ -318,7 +319,7 @@ class push_batch extends \core\task\scheduled_task {
 
             $sent += count($chunk->userids);
             mtrace("chunk $i: $chunk->factrows fact rows for " . count($chunk->userids)
-                . ' learners accepted (' . ($reply['batch_id'] ?? 'no batch id') . ').');
+                . ' learners accepted (' . self::batch_id($reply) . ').');
         }
 
         mtrace("Report LMS push complete: {$sent} learners sent, "
@@ -328,11 +329,29 @@ class push_batch extends \core\task\scheduled_task {
     /**
      * A message on one line, so one refusal is one line of the cron log.
      *
+     * Control and formatting characters go as well: part of the message comes from
+     * outside, and they can redraw or reorder what a terminal shows.
+     *
      * @param string $message
      *
      * @return string
      */
     protected static function single_line(string $message): string {
-        return trim(preg_replace('/[\r\n]+/', ' ', $message));
+        $message = \core_text::convert($message, 'utf-8', 'utf-8');
+
+        return trim(preg_replace('/[\p{Cc}\p{Cf}\x{2028}\x{2029}]+/u', ' ', $message));
+    }
+
+    /**
+     * The batch id Report LMS answered with, when it looks like one.
+     *
+     * @param array $reply
+     *
+     * @return string
+     */
+    protected static function batch_id(array $reply): string {
+        $id = $reply['batch_id'] ?? null;
+
+        return is_string($id) && preg_match('/^[A-Za-z0-9_-]{1,64}\z/', $id) ? $id : 'no batch id';
     }
 }

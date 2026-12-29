@@ -28,6 +28,10 @@ namespace local_reportlms\event;
 /**
  * A viewer was given e-mail addresses for the dashboard's copy button.
  *
+ * No longer triggered: the copy button and its web service are gone, and
+ * {@see learner_contacts_resolved} records the people export that replaced
+ * them. Kept so the lines already in a site's log stay readable.
+ *
  * Logged because a list of addresses leaving the site in one go is the kind of
  * thing an administrator should be able to look back on. Every address handed
  * over is one the viewer could already read in Moodle itself (that is the rule

@@ -42,6 +42,49 @@ class api_client {
     }
 
     /**
+     * The HTTP client every call goes through.
+     *
+     * The address is checked here, so nothing is sent before it passed.
+     *
+     * Moodle's own cURL security applies as it does everywhere: a Report LMS on a
+     * private network is reached only when the site's blocked hosts and allowed
+     * ports let it. Redirects are not followed, because the keys and the learners'
+     * data were meant for this address and no other.
+     *
+     * @return \curl
+     * @throws \moodle_exception When the address is not allowed.
+     */
+    protected function curl(): \curl {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
+        config::require_allowed_url($this->baseurl);
+
+        $curl = new \curl();
+        $curl->setopt(['CURLOPT_FOLLOWLOCATION' => 0]);
+
+        return $curl;
+    }
+
+    /**
+     * Stop when the call did not reach Report LMS.
+     *
+     * An address Moodle's cURL security blocks leaves a message and no error
+     * number, so both are looked at.
+     *
+     * @param \curl $curl After the call.
+     * @param string $errorcode The message to show around the reason.
+     *
+     * @return void
+     * @throws \moodle_exception When it failed or was blocked.
+     */
+    protected static function require_reached(\curl $curl, string $errorcode): void {
+        if ($curl->get_errno() || !empty($curl->error)) {
+            throw new \moodle_exception($errorcode, 'local_reportlms', '', $curl->error);
+        }
+    }
+
+    /**
      * Connect this site and receive its keys.
      *
      * Report LMS checks the licence for this site URL, then fetches the
@@ -114,12 +157,7 @@ class api_client {
      * @throws \moodle_exception On transport failure or a non-2xx reply.
      */
     public function health(string $apikey): array {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
-        // Same rationale as post(): the admin-configured first-party endpoint
-        // must not be rejected by the cURL SSRF blocklist.
-        $curl = new \curl(['ignoresecurity' => true]);
+        $curl = $this->curl();
         $curl->setHeader([
             'Accept: application/json',
             'Authorization: Bearer ' . $apikey,
@@ -130,9 +168,7 @@ class api_client {
             'CURLOPT_CONNECTTIMEOUT' => 10,
         ]);
 
-        if ($curl->get_errno()) {
-            throw new \moodle_exception('error:connectfailed', 'local_reportlms', '', $curl->error);
-        }
+        self::require_reached($curl, 'error:connectfailed');
 
         $httpcode = (int) ($curl->get_info()['http_code'] ?? 0);
         $decoded = json_decode((string) $response, true);
@@ -167,15 +203,10 @@ class api_client {
         string $signingsecret,
         string $idempotencykey
     ): array {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
         $timestamp = time();
-        $signature = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $rawbody, $signingsecret);
+        $signature = self::signature($timestamp, $pushpath, $rawbody, $signingsecret);
 
-        // Same rationale as post(): the admin-configured first-party endpoint
-        // must not be rejected by the cURL SSRF blocklist.
-        $curl = new \curl(['ignoresecurity' => true]);
+        $curl = $this->curl();
         $curl->setHeader([
             'Content-Type: application/json',
             'Accept: application/json',
@@ -191,9 +222,7 @@ class api_client {
             'CURLOPT_CONNECTTIMEOUT' => 10,
         ]);
 
-        if ($curl->get_errno()) {
-            throw new \moodle_exception('error:pushfailed', 'local_reportlms', '', $curl->error);
-        }
+        self::require_reached($curl, 'error:pushfailed');
 
         $info = $curl->get_info();
         $httpcode = (int) ($info['http_code'] ?? 0);
@@ -254,16 +283,11 @@ class api_client {
      * @throws \moodle_exception On transport failure or a non-2xx reply.
      */
     public function contact(string $apikey, string $signingsecret, string $email): array {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
         $rawbody = json_encode(['contact_email' => $email]);
         $timestamp = time();
-        $signature = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $rawbody, $signingsecret);
+        $signature = self::signature($timestamp, config::CONTACT_PATH, $rawbody, $signingsecret);
 
-        // Same rationale as post(): the admin-configured first-party endpoint
-        // must not be rejected by the cURL SSRF blocklist.
-        $curl = new \curl(['ignoresecurity' => true]);
+        $curl = $this->curl();
         $curl->setHeader([
             'Content-Type: application/json',
             'Accept: application/json',
@@ -277,9 +301,7 @@ class api_client {
             'CURLOPT_CONNECTTIMEOUT' => 10,
         ]);
 
-        if ($curl->get_errno()) {
-            throw new \moodle_exception('error:connectfailed', 'local_reportlms', '', $curl->error);
-        }
+        self::require_reached($curl, 'error:connectfailed');
 
         $httpcode = (int) ($curl->get_info()['http_code'] ?? 0);
         $decoded = json_decode((string) $response, true);
@@ -292,6 +314,22 @@ class api_client {
     }
 
     /**
+     * Sign one call.
+     *
+     * The path is part of it, so what was signed for one call is refused on
+     * every other. Report LMS has to know this form before a site sends it.
+     *
+     * @param int $timestamp Unix seconds, sent along as X-RL-Timestamp.
+     * @param string $path Path on the Report LMS host.
+     * @param string $rawbody The exact body sent.
+     * @param string $signingsecret Secret the signature is built with.
+     * @return string
+     */
+    public static function signature(int $timestamp, string $path, string $rawbody, string $signingsecret): string {
+        return 'v2=' . hash_hmac('sha256', $timestamp . '.' . $path . '.' . $rawbody, $signingsecret);
+    }
+
+    /**
      * POST JSON and decode the reply.
      *
      * @param string $path Path on the Report LMS host.
@@ -300,15 +338,7 @@ class api_client {
      * @throws \moodle_exception On transport failure or a non-2xx reply.
      */
     protected function post(string $path, array $payload): array {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
-        // ignoresecurity: this call only ever targets the admin-configured
-        // Report LMS base URL, a trusted first-party endpoint, so it must not be
-        // rejected by Moodle's cURL SSRF blocklist. Without it a self-hosted
-        // Report LMS on a private network, or any site with hardened
-        // curlsecurityblockedhosts, fails to connect with "The URL is blocked".
-        $curl = new \curl(['ignoresecurity' => true]);
+        $curl = $this->curl();
         $curl->setHeader([
             'Content-Type: application/json',
             'Accept: application/json',
@@ -319,9 +349,7 @@ class api_client {
             'CURLOPT_CONNECTTIMEOUT' => 10,
         ]);
 
-        if ($curl->get_errno()) {
-            throw new \moodle_exception('error:connectfailed', 'local_reportlms', '', $curl->error);
-        }
+        self::require_reached($curl, 'error:connectfailed');
 
         $info = $curl->get_info();
         $httpcode = (int) ($info['http_code'] ?? 0);

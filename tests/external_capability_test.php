@@ -27,7 +27,6 @@ namespace local_reportlms;
 
 use local_reportlms\external\resolve_labels;
 use local_reportlms\external\resolve_learner_contacts;
-use local_reportlms\external\resolve_learner_emails;
 use local_reportlms\external\resolve_learners;
 use local_reportlms\local\mapping;
 
@@ -36,7 +35,6 @@ use local_reportlms\local\mapping;
  *
  * @covers \local_reportlms\external\resolve_labels
  * @covers \local_reportlms\external\resolve_learners
- * @covers \local_reportlms\external\resolve_learner_emails
  * @covers \local_reportlms\external\resolve_learner_contacts
  */
 final class external_capability_test extends \advanced_testcase {
@@ -49,7 +47,7 @@ final class external_capability_test extends \advanced_testcase {
     }
 
     /**
-     * The four functions and the call that reaches each one's check.
+     * The three functions and the call that reaches each one's check.
      *
      * @return array
      */
@@ -57,7 +55,6 @@ final class external_capability_test extends \advanced_testcase {
         return [
             'labels' => [static fn() => resolve_labels::execute(['abc'])],
             'learners' => [static fn() => resolve_learners::execute(['abc'])],
-            'emails' => [static fn() => resolve_learner_emails::execute(['abc'])],
             'contacts' => [static fn() => resolve_learner_contacts::execute(['abc'])],
         ];
     }
@@ -85,7 +82,7 @@ final class external_capability_test extends \advanced_testcase {
         $functions = [];
         require($CFG->dirroot . '/local/reportlms/db/services.php');
 
-        foreach (['resolve_labels', 'resolve_learners', 'resolve_learner_emails', 'resolve_learner_contacts'] as $name) {
+        foreach (['resolve_labels', 'resolve_learners', 'resolve_learner_contacts'] as $name) {
             $this->assertSame('local/reportlms:view', $functions['local_reportlms_' . $name]['capabilities']);
         }
     }

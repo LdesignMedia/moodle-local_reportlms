@@ -63,18 +63,22 @@ final class push_safety_test extends \advanced_testcase {
      *
      * @param string|null $refusal The message to refuse with, or null to accept.
      * @param int $calls Count of pushes, by reference.
+     * @param mixed $batchid The batch id to accept with.
      *
      * @return api_client
      */
-    private function client(?string $refusal, int &$calls): api_client {
-        return new class (\local_reportlms\local\config::baseurl(), $refusal, $calls) extends api_client {
+    private function client(?string $refusal, int &$calls, $batchid = 'b1'): api_client {
+        return new class (\local_reportlms\local\config::baseurl(), $refusal, $calls, $batchid) extends api_client {
             /** @var string|null */
             private $refusal;
             /** @var int */
             private $calls;
+            /** @var mixed */
+            private $batchid;
 
-            public function __construct(string $baseurl, ?string $refusal, int &$calls) {
+            public function __construct(string $baseurl, ?string $refusal, int &$calls, $batchid) {
                 parent::__construct($baseurl);
+                $this->batchid = $batchid;
                 $this->refusal = $refusal;
                 $this->calls = &$calls;
             }
@@ -92,7 +96,7 @@ final class push_safety_test extends \advanced_testcase {
                     throw new push_refused_exception('', $this->refusal);
                 }
 
-                return ['batch_id' => 'b1'];
+                return ['batch_id' => $this->batchid];
             }
         };
     }
@@ -122,6 +126,55 @@ final class push_safety_test extends \advanced_testcase {
 
         $this->assertSame(0, $calls);
         $this->assertStringContainsString('sending is turned off', $output);
+    }
+
+    /**
+     * Batch ids, and what the log shows for each.
+     *
+     * @return array<string, array{0: mixed, 1: string}>
+     */
+    public static function batch_ids(): array {
+        return [
+            'as Report LMS makes them' => ['b_20261229_101500_a1B2c3_x9y8z', 'b_20261229_101500_a1B2c3_x9y8z'],
+            'a line of its own' => ["b1).\nReport LMS push complete: 999 learners sent", 'no batch id'],
+            'a line break at the end' => ["b1\n", 'no batch id'],
+            'terminal codes' => ["b1\x1b[2J", 'no batch id'],
+            'too long' => [str_repeat('b', 65), 'no batch id'],
+            'a list' => [['b1'], 'no batch id'],
+            'a number' => [12, 'no batch id'],
+            'missing' => [null, 'no batch id'],
+        ];
+    }
+
+    /**
+     * A batch id that does not look like one is not repeated in the log.
+     *
+     * @dataProvider batch_ids
+     * @param mixed $batchid
+     * @param string $shown
+     */
+    public function test_the_log_shows_only_a_real_batch_id($batchid, string $shown): void {
+        set_config('enabled', 1, 'local_reportlms');
+        $calls = 0;
+
+        $output = $this->run_task($this->client(null, $calls, $batchid));
+
+        $this->assertStringContainsString("learners accepted ({$shown}).", $output);
+        $this->assertStringNotContainsString('999', $output);
+        $this->assertStringNotContainsString("\x1b", $output);
+    }
+
+    public function test_a_refusal_is_one_clean_line_in_the_log(): void {
+        set_config('enabled', 1, 'local_reportlms');
+        $calls = 0;
+
+        $output = $this->run_task($this->client("No.\r\nForged\x1b[2J\x07\u{85}line\u{202e}\u{2028}end \xff", $calls));
+
+        $lines = array_values(array_filter(explode("\n", $output), static fn($line) => str_contains($line, 'stopped at chunk')));
+
+        $this->assertCount(1, $lines);
+        $this->assertStringContainsString('No. Forged [2J line end', $lines[0]);
+        $this->assertDoesNotMatchRegularExpression('/[\p{Cc}\p{Cf}\x{2028}]/u', $lines[0]);
     }
 
     public function test_an_unset_switch_does_not_push(): void {

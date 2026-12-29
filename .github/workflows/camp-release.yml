@@ -3,9 +3,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch: {}
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
 jobs:
   camp:
-    uses: camp-registry/camp-workflows/.github/workflows/release.yml@v1
+    permissions:
+      contents: read
+      id-token: write
+    # Pinned to a commit: this job can publish, and a tag can be moved.
+    uses: camp-registry/camp-workflows/.github/workflows/release.yml@a19769cd1c2ba67278c04a82cacaea4c370523ec # v1
