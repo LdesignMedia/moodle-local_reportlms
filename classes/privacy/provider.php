@@ -55,6 +55,14 @@ class provider implements
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider {
+    /** @var string[] Tables that say in usermodified who last changed a row. */
+    private const EDITED = [
+        'local_reportlms_node',
+        'local_reportlms_source',
+        'local_reportlms_member',
+        'local_reportlms_manager',
+    ];
+
     /**
      * Everything this plugin stores or sends, declared for the privacy registry.
      *
@@ -79,6 +87,8 @@ class provider implements
                 'userid' => 'privacy:metadata:member:userid',
                 'nodeid' => 'privacy:metadata:member:nodeid',
                 'source' => 'privacy:metadata:member:source',
+                'timemodified' => 'privacy:metadata:timemodified',
+                'usermodified' => 'privacy:metadata:usermodified',
             ],
             'privacy:metadata:member'
         );
@@ -88,8 +98,35 @@ class provider implements
             [
                 'userid' => 'privacy:metadata:manager:userid',
                 'nodeid' => 'privacy:metadata:manager:nodeid',
+                'timemodified' => 'privacy:metadata:timemodified',
+                'usermodified' => 'privacy:metadata:usermodified',
             ],
             'privacy:metadata:manager'
+        );
+
+        $collection->add_database_table(
+            'local_reportlms_node',
+            [
+                'name' => 'privacy:metadata:node:name',
+                'parentid' => 'privacy:metadata:node:parentid',
+                'kind' => 'privacy:metadata:node:kind',
+                'timemodified' => 'privacy:metadata:timemodified',
+                'usermodified' => 'privacy:metadata:usermodified',
+            ],
+            'privacy:metadata:node'
+        );
+
+        $collection->add_database_table(
+            'local_reportlms_source',
+            [
+                'nodeid' => 'privacy:metadata:source:nodeid',
+                'itemtype' => 'privacy:metadata:source:itemtype',
+                'itemid' => 'privacy:metadata:source:itemid',
+                'itemvalue' => 'privacy:metadata:source:itemvalue',
+                'timemodified' => 'privacy:metadata:timemodified',
+                'usermodified' => 'privacy:metadata:usermodified',
+            ],
+            'privacy:metadata:source'
         );
 
         // The part that leaves the site, declared even though it carries no
@@ -142,6 +179,10 @@ class provider implements
             || $DB->record_exists('local_reportlms_member', ['userid' => $userid])
             || $DB->record_exists('local_reportlms_manager', ['userid' => $userid]);
 
+        foreach (self::EDITED as $table) {
+            $held = $held || $DB->record_exists($table, ['usermodified' => $userid]);
+        }
+
         if ($held) {
             $contextlist->add_system_context();
         }
@@ -163,6 +204,10 @@ class provider implements
 
         foreach (['local_reportlms_userstate', 'local_reportlms_member', 'local_reportlms_manager'] as $table) {
             $userlist->add_from_sql('userid', "SELECT userid FROM {{$table}} WHERE userid IS NOT NULL", []);
+        }
+
+        foreach (self::EDITED as $table) {
+            $userlist->add_from_sql('usermodified', "SELECT usermodified FROM {{$table}} WHERE usermodified > 0", []);
         }
     }
 
@@ -224,6 +269,52 @@ class provider implements
                 (object) ['units' => array_values(array_map(static fn($row) => $row->name, $manages))]
             );
         }
+
+        self::export_changes($userid, $path);
+    }
+
+    /**
+     * Hand one person the organisation settings they were the last to change.
+     *
+     * Says which unit and when. Who was placed or named there is somebody
+     * else's data and stays out.
+     *
+     * @param int $userid
+     * @param string[] $path
+     *
+     * @return void
+     */
+    protected static function export_changes(int $userid, array $path): void {
+        global $DB;
+
+        $changes = [];
+
+        foreach (self::EDITED as $table) {
+            $nodeid = $table === 'local_reportlms_node' ? 't.id' : 't.nodeid';
+            $rows = $DB->get_records_sql(
+                "SELECT t.id, n.name, t.timemodified
+                   FROM {{$table}} t
+                   JOIN {local_reportlms_node} n ON n.id = {$nodeid}
+                  WHERE t.usermodified = :userid
+               ORDER BY t.id",
+                ['userid' => $userid]
+            );
+
+            foreach ($rows as $row) {
+                $changes[] = [
+                    'what' => get_string('privacy:metadata:' . substr($table, strlen('local_reportlms_')), 'local_reportlms'),
+                    'unit' => $row->name,
+                    'timemodified' => transform::datetime($row->timemodified),
+                ];
+            }
+        }
+
+        if ($changes) {
+            writer::with_context(\context_system::instance())->export_data(
+                array_merge($path, [get_string('privacy:changes', 'local_reportlms')]),
+                (object) ['changes' => $changes]
+            );
+        }
     }
 
     /**
@@ -254,6 +345,10 @@ class provider implements
         $DB->delete_records('local_reportlms_userstate');
         $DB->delete_records('local_reportlms_member');
         $DB->delete_records('local_reportlms_manager');
+
+        // The organisation itself is the site's, so only who edited it goes.
+        $DB->set_field('local_reportlms_node', 'usermodified', 0);
+        $DB->set_field('local_reportlms_source', 'usermodified', 0);
     }
 
     /**
@@ -313,6 +408,11 @@ class provider implements
         $DB->delete_records_select('local_reportlms_userstate', "userid {$insql}", $params);
         $DB->delete_records_select('local_reportlms_member', "userid {$insql}", $params);
         $DB->delete_records_select('local_reportlms_manager', "userid {$insql}", $params);
+
+        // What they changed for others stays, without saying who changed it.
+        foreach (self::EDITED as $table) {
+            $DB->set_field_select($table, 'usermodified', 0, "usermodified {$insql}", $params);
+        }
     }
 
     /**

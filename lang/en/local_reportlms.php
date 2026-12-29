@@ -26,6 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['pluginname'] = 'Report LMS';
+$string['privacy:changes'] = 'Organisation settings this person changed';
 $string['privacy:metadata:userstate'] = 'Which learners have changes not yet accepted by Report LMS, so an unchanged person is not sent again.';
 $string['privacy:metadata:userstate:userid'] = 'The learner this row tracks.';
 $string['privacy:metadata:userstate:timechanged'] = 'When a change was last noticed.';
@@ -37,6 +38,15 @@ $string['privacy:metadata:member:source'] = 'Whether this person was named here 
 $string['privacy:metadata:manager'] = 'Who was named as the manager of a part of the organisation.';
 $string['privacy:metadata:manager:userid'] = 'The person named.';
 $string['privacy:metadata:manager:nodeid'] = 'The unit they manage.';
+$string['privacy:metadata:node'] = 'The parts of the organisation typed in on this site.';
+$string['privacy:metadata:node:name'] = 'The name of the unit. It never leaves this site.';
+$string['privacy:metadata:node:parentid'] = 'The unit this one sits in.';
+$string['privacy:metadata:node:kind'] = 'Whether the unit is a sector or a department.';
+$string['privacy:metadata:source'] = 'Where a unit draws its people from.';
+$string['privacy:metadata:source:nodeid'] = 'The unit the rule belongs to.';
+$string['privacy:metadata:source:itemtype'] = 'What the rule looks at, such as a cohort or a profile field.';
+$string['privacy:metadata:source:itemid'] = 'The cohort, course, category, group or profile field the rule names.';
+$string['privacy:metadata:source:itemvalue'] = 'The profile field value the rule matches.';
 $string['privacy:metadata:reportlms'] = 'Training results are sent to Report LMS. No name, e-mail address or phone number is ever sent. People, organisation units and course categories are replaced with coded identifiers before they leave this site, using a key that stays here. Course and activity titles are sent as they are, so the report is readable. Names, and e-mail addresses and phone numbers for viewers this site lets see them, reach the dashboard only by this site answering the viewer\'s browser directly. Report LMS never holds them. The contact e-mail address you give is sent to Report LMS and used only for licence and service messages. It is never linked to the figures.';
 $string['privacy:metadata:reportlms:active'] = 'Whether an enrolment, a course or a person\'s account is active.';
 $string['privacy:metadata:reportlms:activity_ref'] = 'A coded identifier standing for one activity.';
@@ -69,6 +79,8 @@ $string['privacy:metadata:reportlms:status'] = 'Whether a course was completed, 
 $string['privacy:metadata:reportlms:summative'] = 'Whether an activity is the main test of its course.';
 $string['privacy:metadata:reportlms:title'] = 'The title of a course or an activity, sent as it is so the report is readable.';
 $string['privacy:metadata:reportlms:uncounted'] = 'The coded identifiers of learners who count in no figure, such as site administrators.';
+$string['privacy:metadata:timemodified'] = 'When this was last changed.';
+$string['privacy:metadata:usermodified'] = 'The person who last changed this.';
 
 // Connect flow.
 $string['connect:button'] = 'Connect to Report LMS';

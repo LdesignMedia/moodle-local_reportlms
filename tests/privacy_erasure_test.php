@@ -260,4 +260,91 @@ final class privacy_erasure_test extends \advanced_testcase {
         $this->assertSame([], $this->sent);
         $this->assertSame(0, $this->rows_for($user));
     }
+
+    /**
+     * Who last changed the organisation is held about that person too.
+     */
+    public function test_an_editor_is_found_exported_and_forgotten(): void {
+        global $DB;
+
+        $editor = $this->getDataGenerator()->create_user();
+        $placed = $this->getDataGenerator()->create_user();
+        $cohort = $this->getDataGenerator()->create_cohort();
+        $context = \context_system::instance();
+
+        $this->setUser($editor);
+        $nodeid = mapping::save_node('Night shift', 'department');
+        mapping::place((int) $placed->id, $nodeid);
+        mapping::add_manager($nodeid, (int) $placed->id, null);
+        $DB->insert_record('local_reportlms_source', (object) [
+            'nodeid' => $nodeid,
+            'itemtype' => 'cohort',
+            'itemid' => $cohort->id,
+            'itemvalue' => '',
+            'timemodified' => time(),
+            'usermodified' => $editor->id,
+        ]);
+        $this->setUser(null);
+
+        $this->assertCount(1, provider::get_contexts_for_userid((int) $editor->id));
+
+        $userlist = new \core_privacy\local\request\userlist($context, 'local_reportlms');
+        provider::get_users_in_context($userlist);
+        $this->assertContains((int) $editor->id, array_map('intval', $userlist->get_userids()));
+
+        $approved = new approved_contextlist($editor, 'local_reportlms', [$context->id]);
+        provider::export_user_data($approved);
+        $export = \core_privacy\local\request\writer::with_context($context)->get_data([
+            get_string('pluginname', 'local_reportlms'),
+            get_string('privacy:changes', 'local_reportlms'),
+        ]);
+        $this->assertCount(4, $export->changes);
+        $this->assertSame(['Night shift'], array_values(array_unique(array_column($export->changes, 'unit'))));
+        $this->assertStringNotContainsString($placed->lastname, json_encode($export));
+
+        provider::delete_data_for_user($approved);
+
+        foreach (['node', 'source', 'member', 'manager'] as $table) {
+            $this->assertSame(1, $DB->count_records('local_reportlms_' . $table), "The $table row itself stays.");
+            $this->assertFalse($DB->record_exists('local_reportlms_' . $table, ['usermodified' => $editor->id]), $table);
+        }
+        $this->assertCount(0, provider::get_contexts_for_userid((int) $editor->id));
+    }
+
+    public function test_the_site_wide_purge_forgets_the_editors_and_keeps_the_units(): void {
+        global $DB;
+
+        $editor = $this->getDataGenerator()->create_user();
+        $this->setUser($editor);
+        mapping::save_node('Night shift', 'department');
+        $this->setUser(null);
+
+        provider::delete_data_for_all_users_in_context(\context_system::instance());
+
+        $this->assertSame(1, $DB->count_records('local_reportlms_node'));
+        $this->assertFalse($DB->record_exists('local_reportlms_node', ['usermodified' => $editor->id]));
+    }
+
+    /**
+     * Every table of this plugin is in the declaration.
+     */
+    public function test_every_table_is_declared(): void {
+        global $CFG;
+
+        $declared = [];
+        $items = provider::get_metadata(new \core_privacy\local\metadata\collection('local_reportlms'))->get_collection();
+        foreach ($items as $item) {
+            if ($item instanceof \core_privacy\local\metadata\types\database_table) {
+                $declared[] = $item->get_name();
+                foreach (array_merge([$item->get_summary()], $item->get_privacy_fields()) as $string) {
+                    $this->assertTrue(get_string_manager()->string_exists($string, 'local_reportlms'), $string);
+                }
+            }
+        }
+
+        $xml = simplexml_load_file($CFG->dirroot . '/local/reportlms/db/install.xml');
+        foreach ($xml->TABLES->TABLE as $table) {
+            $this->assertContains((string) $table['NAME'], $declared);
+        }
+    }
 }
