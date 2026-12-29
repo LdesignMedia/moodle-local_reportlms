@@ -42,6 +42,9 @@ $context = context_system::instance();
 // four cannot drift apart.
 access::require_view();
 
+// Before anything is shown: every frame below loads from this address.
+config::require_allowed_url(config::baseurl());
+
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/reportlms/view.php'));
 // Embedded, so the page reads as a full-screen app: no Moodle nav, blocks or

@@ -33,6 +33,11 @@ namespace local_reportlms\local;
  * and can be pinned for good in config.php with:
  *
  *     $CFG->forced_plugin_settings['local_reportlms']['baseurl'] = 'https://reportlms.example.com';
+ *
+ * Only https is accepted, because the keys and the learners' data go to that
+ * address. A development site can allow http, in config.php only:
+ *
+ *     $CFG->local_reportlms_allowhttp = true;
  */
 class config {
     /** @var string Report LMS service the plugin talks to unless an admin overrides it. */
@@ -74,6 +79,48 @@ class config {
         }
 
         return rtrim($baseurl, '/');
+    }
+
+    /**
+     * Whether this plugin may talk to an address: https, a host, and nothing hidden in it.
+     *
+     * The one rule, asked when the setting is saved and again before every use:
+     * a value can also arrive from config.php or from before this rule existed.
+     *
+     * @param string $url
+     *
+     * @return bool
+     */
+    public static function is_allowed_url(string $url): bool {
+        global $CFG;
+
+        $parts = parse_url($url);
+
+        if (
+            !is_array($parts)
+            || empty($parts['host'])
+            || array_intersect_key($parts, array_flip(['user', 'pass', 'query', 'fragment']))
+        ) {
+            return false;
+        }
+
+        $scheme = strtolower($parts['scheme'] ?? '');
+
+        return $scheme === 'https' || ($scheme === 'http' && !empty($CFG->local_reportlms_allowhttp));
+    }
+
+    /**
+     * Stop when an address may not be used.
+     *
+     * @param string $url
+     *
+     * @return void
+     * @throws \moodle_exception When the address is not allowed.
+     */
+    public static function require_allowed_url(string $url): void {
+        if (!self::is_allowed_url($url)) {
+            throw new \moodle_exception('error:baseurlnotallowed', 'local_reportlms');
+        }
     }
 
     /**

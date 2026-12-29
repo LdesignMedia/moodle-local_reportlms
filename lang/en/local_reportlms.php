@@ -235,7 +235,7 @@ $string['settings:advancedwarning'] = 'These settings are managed by the connect
 $string['settings:contactemail'] = 'Contact email';
 $string['settings:contactemail_desc'] = 'Report LMS writes to this address about the licence and service. Sent as soon as it is saved. An address set by Report LMS staff is kept.';
 $string['settings:baseurl'] = 'Report LMS URL';
-$string['settings:baseurl_desc'] = 'The Report LMS instance this site connects to.';
+$string['settings:baseurl_desc'] = 'The Report LMS instance this site connects to. It must start with https://.';
 $string['settings:pushpath'] = 'Push path';
 $string['settings:pushpath_desc'] = 'The endpoint on the Report LMS host that receives data batches.';
 $string['settings:enabled'] = 'Send data';
@@ -288,6 +288,7 @@ $string['task:reconcile'] = 'Report LMS: find learners changed outside the norma
 // Errors.
 $string['error:nohtmlblock'] = 'The HTML block is not available on this site, so the Dashboard block cannot be created.';
 $string['error:nosalt'] = 'This site has no Report LMS coding key yet. Reconnect from the Report LMS settings.';
+$string['error:baseurlnotallowed'] = 'The Report LMS URL in the advanced settings cannot be used. It must start with https:// and hold no user name, password, query or fragment.';
 $string['error:connectfailed'] = 'Could not reach Report LMS: {$a}';
 $string['error:connectrejected'] = 'Report LMS refused the connection: {$a}';
 $string['error:pushfailed'] = 'Could not reach Report LMS for the push: {$a}';

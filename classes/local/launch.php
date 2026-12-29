@@ -43,8 +43,11 @@ class launch {
      * @param bool $welcome Whether to greet the viewer, just after connecting.
      *
      * @return string
+     * @throws \moodle_exception When the Report LMS address is not allowed, so no token goes there.
      */
     public static function embed_url(bool $welcome = false): string {
+        config::require_allowed_url(config::baseurl());
+
         $environmentid = (string) get_config('local_reportlms', 'environmentid');
         // The separator is passed explicitly. Moodle sets PHP's
         // arg_separator.output to &amp;, so the default would return entities,
