@@ -147,11 +147,10 @@ if (!connect_manager::is_connected() || !config::privacy_acknowledged()) {
     // The frame polls until the site is licensed and connected, then asks this
     // page to reload, which is the moment the dashboard appears without anyone
     // being told to press anything.
-    $PAGE->requires->js_call_amd('local_reportlms/bridge_loader', 'init', [
+    $PAGE->requires->js_call_amd('local_reportlms/bridge', 'initSetup', [
         config::origin(),
         '.local-reportlms-frame',
         (int) get_config('local_reportlms', 'version'),
-        config::PLATFORM,
         // Prefills the contact field of the setup steps, and only for somebody
         // who may connect the site: nobody else is shown that step.
         has_capability('moodle/site:config', $context) ? (string) $USER->email : '',
@@ -268,11 +267,10 @@ echo html_writer::end_div();
 // The frame asks this page to name the codes it is drawing, and to send the
 // visitor to the people behind a figure they clicked. Both answers are built
 // here, from this site's own data.
-$PAGE->requires->js_call_amd('local_reportlms/bridge_loader', 'init', [
+$PAGE->requires->js_call_amd('local_reportlms/bridge', 'init', [
     config::origin(),
     '.local-reportlms-frame',
     (int) get_config('local_reportlms', 'version'),
-    config::PLATFORM,
 ]);
 
 echo $OUTPUT->footer();

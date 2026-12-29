@@ -74,65 +74,20 @@ class learner_names {
     }
 
     /**
-     * E-mail addresses for the codes this viewer is entitled to resolve.
-     *
-     * The same people {@see resolve()} would name, and not one more: an address
-     * travels the path a name does, through the same candidate set, so the two
-     * cannot come to different answers about who a viewer may see. What differs
-     * is the second door, Moodle's own rule on who may see addresses at all,
-     * which a viewer can pass for names and fail for addresses.
-     *
-     * That door is asked again here rather than trusted to the caller. The
-     * service asks it first so it can say "not allowed" instead of "nobody has
-     * one", but a list of addresses leaving this method is the thing being
-     * guarded, so it is guarded where it leaves.
-     *
-     * Two kinds of "no address", kept apart because the dashboard reports them
-     * differently. Somebody outside the viewer's reach is absent: this method
-     * says nothing about them, not even that they exist. Somebody inside it
-     * with no usable address is present with null. The dashboard counts the
-     * first as "not copied" and the second as "has none", and it can only do
-     * that if the answer tells them apart; folded together, a lookup that
-     * missed people would read as people who have no address.
-     *
-     * Not usable means empty, or stored but not one Moodle would accept as an
-     * address. The second is rare (an import or an authentication plugin
-     * writing what it was given) and is treated as none: copied into a mail
-     * client it would only break the recipient line, and the service declares
-     * what it returns as an e-mail address, so one malformed value would fail
-     * the whole batch.
-     *
-     * @param array<int, string> $codes Coded learner ids.
-     *
-     * @return array<string, string|null> Code to e-mail address, or to null for
-     *         somebody in reach with no usable address. Codes outside the
-     *         viewer's reach are absent.
-     */
-    public static function emails(array $codes): array {
-        if (!access::can_copy_emails()) {
-            return [];
-        }
-
-        $emails = [];
-
-        foreach (self::matching($codes, ['email']) as $code => $user) {
-            $emails[$code] = self::usable_email((string) $user->email);
-        }
-
-        return $emails;
-    }
-
-    /**
      * E-mail addresses and phone numbers for the codes this viewer is entitled to resolve.
      *
-     * {@see emails()} with a phone number beside each address, for the
-     * dashboard's export. Everything said there holds here: the same candidate
-     * set, so not one more person than a name would be given for; the same
-     * second door, asked again where the contact details leave; the same two
-     * kinds of "nothing", absent for somebody outside the viewer's reach and
-     * present with nulls for somebody inside it who has none.
+     * The same people {@see resolve()} would name, and not one more, through
+     * the same candidate set. What differs is the second door, Moodle's own
+     * rule on who may see addresses at all, which a viewer can pass for names
+     * and fail for addresses. That door is asked again here rather than trusted
+     * to the caller, because this is where the contact details leave.
      *
-     * The address is the one {@see emails()} would give, rule for rule.
+     * Two kinds of "nothing", kept apart because the dashboard reports them
+     * differently. Somebody outside the viewer's reach is absent: this method
+     * says nothing about them, not even that they exist. Somebody inside it is
+     * present, with null for whatever they have no usable value of. An address
+     * that is stored but that Moodle would not accept counts as none: one
+     * malformed value would otherwise fail the whole batch.
      *
      * The phone number is Moodle's own rule, field by field. Only a field in
      * {@see access::visible_phone_fields()} is handed out, and a field that is
@@ -174,9 +129,6 @@ class learner_names {
 
     /**
      * An address as stored, or null when it is not one Moodle would accept.
-     *
-     * The one statement of "usable" for addresses, so the two lookups cannot
-     * come to different answers about the same person.
      *
      * @param string $stored
      *

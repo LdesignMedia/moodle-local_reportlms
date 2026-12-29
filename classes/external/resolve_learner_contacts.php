@@ -38,15 +38,11 @@ use local_reportlms\local\learner_names;
 /**
  * The contact details behind a list of people, for the dashboard's people export.
  *
- * The same path a name takes, on purpose, and the same as {@see resolve_learner_emails}
- * takes for an address. Report LMS holds coded ids and no contact details; the
+ * The same path a name takes, on purpose. Report LMS holds coded ids and no contact details; the
  * dashboard asks this page, this page asks Moodle, and the answer goes into the
  * file the viewer downloads without passing through Report LMS at all.
  *
- * Its own service rather than a field added to {@see resolve_learner_emails},
- * because a Report LMS that is older than this plugin still calls that one and
- * is owed the answer it was written against. The rule is the one that service
- * applies, with a second part: only viewers Moodle lets see addresses are
+ * The rule has two parts: only viewers Moodle lets see addresses are
  * answered at all ({@see access::can_copy_emails()}), and among those a phone
  * number is handed over only from a field Moodle shows this viewer
  * ({@see access::visible_phone_fields()}).
@@ -82,8 +78,7 @@ class resolve_learner_contacts extends external_api {
      * in this site, so the two must never look alike.
      *
      * More than learner_names::MAX_CODES distinct codes in one call is refused
-     * outright rather than cut short, for the reason {@see resolve_learner_emails}
-     * gives: a missing code is reported to the viewer as somebody out of
+     * outright rather than cut short: a missing code is reported to the viewer as somebody out of
      * reach, so an answer quietly shortened at the ceiling would report
      * hundreds of people that way for no reason anybody could see. The caller
      * asks in batches, and a batch that is too big should fail where it can be

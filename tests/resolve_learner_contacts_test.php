@@ -35,7 +35,7 @@ use local_reportlms\local\mapping;
 use local_reportlms\local\pseudonym;
 
 /**
- * The address service's two doors, and a third for the phone number.
+ * Two doors for the address, and a third for the phone number.
  *
  * The first is the name service's: which people this viewer may see at all.
  * The second is Moodle's own rule on who may see addresses, and it gates the
@@ -45,6 +45,7 @@ use local_reportlms\local\pseudonym;
  *
  * @covers \local_reportlms\external\resolve_learner_contacts
  * @covers \local_reportlms\local\learner_names::contacts
+ * @covers \local_reportlms\local\access::can_copy_emails
  * @covers \local_reportlms\local\access::visible_phone_fields
  * @covers \local_reportlms\event\learner_contacts_resolved
  */
@@ -123,6 +124,40 @@ final class resolve_learner_contacts_test extends \advanced_testcase {
         $this->assertCount(1, learner_names::resolve([$code]));
 
         $this->assertSame(['allowed' => false, 'learners' => []], $this->call([$code]));
+    }
+
+    /**
+     * A hidden e-mail field stays hidden from somebody who may not see hidden details.
+     */
+    public function test_a_hidden_email_field_is_not_allowed_without_viewhiddendetails(): void {
+        [$manager, $mine] = $this->manager_with_a_participant('anna@example.com', '010 1234567');
+        $this->grant_at_system($manager, ['moodle/site:viewuseridentity']);
+
+        set_config('hiddenuserfields', 'email');
+        $this->setUser($manager);
+
+        $this->assertFalse($this->call([pseudonym::learner((int) $mine->id)])['allowed']);
+    }
+
+    /**
+     * The same hidden field, with moodle/user:viewhiddendetails held across the site.
+     *
+     * The positive control for the case above: same viewer, same setting, one
+     * capability more.
+     */
+    public function test_a_hidden_email_field_is_allowed_with_viewhiddendetails(): void {
+        [$manager, $mine] = $this->manager_with_a_participant('anna@example.com', '010 1234567');
+        $this->grant_at_system($manager, ['moodle/site:viewuseridentity', 'moodle/user:viewhiddendetails']);
+
+        set_config('hiddenuserfields', 'email');
+        $this->setUser($manager);
+
+        $code = pseudonym::learner((int) $mine->id);
+
+        $this->assertSame(
+            ['allowed' => true, 'learners' => [['code' => $code, 'email' => 'anna@example.com', 'phone' => null]]],
+            $this->call([$code])
+        );
     }
 
     /**
