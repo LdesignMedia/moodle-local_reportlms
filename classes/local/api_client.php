@@ -171,7 +171,7 @@ class api_client {
         require_once($CFG->libdir . '/filelib.php');
 
         $timestamp = time();
-        $signature = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $rawbody, $signingsecret);
+        $signature = self::signature($timestamp, $pushpath, $rawbody, $signingsecret);
 
         // Same rationale as post(): the admin-configured first-party endpoint
         // must not be rejected by the cURL SSRF blocklist.
@@ -259,7 +259,7 @@ class api_client {
 
         $rawbody = json_encode(['contact_email' => $email]);
         $timestamp = time();
-        $signature = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $rawbody, $signingsecret);
+        $signature = self::signature($timestamp, config::CONTACT_PATH, $rawbody, $signingsecret);
 
         // Same rationale as post(): the admin-configured first-party endpoint
         // must not be rejected by the cURL SSRF blocklist.
@@ -289,6 +289,22 @@ class api_client {
         }
 
         return $decoded;
+    }
+
+    /**
+     * Sign one call.
+     *
+     * The path is part of it, so what was signed for one call is refused on
+     * every other. Report LMS has to know this form before a site sends it.
+     *
+     * @param int $timestamp Unix seconds, sent along as X-RL-Timestamp.
+     * @param string $path Path on the Report LMS host.
+     * @param string $rawbody The exact body sent.
+     * @param string $signingsecret Secret the signature is built with.
+     * @return string
+     */
+    public static function signature(int $timestamp, string $path, string $rawbody, string $signingsecret): string {
+        return 'v2=' . hash_hmac('sha256', $timestamp . '.' . $path . '.' . $rawbody, $signingsecret);
     }
 
     /**
