@@ -322,6 +322,79 @@ final class access_test extends \advanced_testcase {
     }
 
     /**
+     * Editing the organisation does not include giving yourself its report.
+     */
+    public function test_a_coordinator_cannot_name_themselves(): void {
+        global $DB;
+
+        $context = \context_system::instance();
+        $coordinator = $this->getDataGenerator()->create_user();
+        $colleague = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability(access::MANAGE, CAP_ALLOW, $roleid, $context);
+        role_assign($roleid, $coordinator->id, $context);
+        $first = mapping::save_node('Rotterdam', 'department');
+        $second = mapping::save_node('Elders', 'department');
+
+        $this->setUser($coordinator);
+
+        $this->assertSame('manage:selfmanager', $this->refusal(
+            static fn() => mapping::add_manager($first, (int) $coordinator->id, null)
+        ));
+        $this->assertSame('manage:selfmanager', $this->refusal(
+            static fn() => mapping::add_manager($first, null, (int) $roleid)
+        ));
+        $this->assertSame(0, $DB->count_records('local_reportlms_manager'));
+        $this->assertFalse(access::can_view());
+
+        // Naming somebody else is what the capability is for.
+        mapping::add_manager($first, (int) $colleague->id, null);
+        $row = $DB->get_record('local_reportlms_manager', ['userid' => $colleague->id], '*', MUST_EXIST);
+        mapping::move_manager((int) $row->id, $second);
+        $this->assertSame([$second], mapping::managed_nodes((int) $colleague->id));
+
+        // Named by somebody who may, they still cannot move it to another unit.
+        $this->setAdminUser();
+        mapping::add_manager($first, (int) $coordinator->id, null);
+        $row = $DB->get_record('local_reportlms_manager', ['userid' => $coordinator->id], '*', MUST_EXIST);
+
+        $this->setUser($coordinator);
+        $this->assertSame('manage:selfmanager', $this->refusal(
+            static fn() => mapping::move_manager((int) $row->id, $second)
+        ));
+        $this->assertSame([$first], mapping::managed_nodes((int) $coordinator->id));
+    }
+
+    /**
+     * Whoever sees everything gains nothing by it, so they may.
+     */
+    public function test_a_viewer_of_everything_may_name_themselves(): void {
+        $node = mapping::save_node('Rotterdam', 'department');
+
+        $this->setAdminUser();
+        mapping::add_manager($node, (int) get_admin()->id, null);
+
+        $this->assertSame([$node], mapping::managed_nodes((int) get_admin()->id));
+    }
+
+    /**
+     * The error code a call is refused with, or null when it is not.
+     *
+     * @param \Closure $call
+     *
+     * @return string|null
+     */
+    private function refusal(\Closure $call): ?string {
+        try {
+            $call();
+        } catch (\moodle_exception $e) {
+            return $e->errorcode;
+        }
+
+        return null;
+    }
+
+    /**
      * Holding the capability and being named nothing resolves nothing.
      *
      * The capability used to place its holder: whoever held :view on a course

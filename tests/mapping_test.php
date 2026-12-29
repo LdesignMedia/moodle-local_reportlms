@@ -288,9 +288,12 @@ final class mapping_test extends \advanced_testcase {
         $this->setUser($user);
         $this->assertFalse(access::can_view());
 
+        // Somebody else names them: nobody can name themselves.
+        $this->setAdminUser();
         mapping::add_manager($node, (int) $user->id, null);
         mapping::reset();
 
+        $this->setUser($user);
         $this->assertTrue(access::can_view());
         $this->assertFalse(access::can_view_all(), 'A named manager runs one unit, not the site.');
     }

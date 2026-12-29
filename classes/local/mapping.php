@@ -1357,6 +1357,29 @@ class mapping {
     }
 
     /**
+     * Refuse somebody naming themselves, unless they may see everything already.
+     *
+     * A named manager reads the report of the unit, and editing the organisation
+     * does not include reading it. So that sight has to come from somebody else.
+     *
+     * @param int|null $userid
+     * @param int|null $roleid A role counts as well, for whoever holds it.
+     *
+     * @return void
+     * @throws \moodle_exception When the naming would cover the current user.
+     */
+    protected static function assert_not_self(?int $userid, ?int $roleid): void {
+        global $USER;
+
+        $me = (int) $USER->id;
+        $isself = $roleid !== null ? $me > 0 && user_has_role_assignment($me, $roleid) : $me > 0 && $userid === $me;
+
+        if ($isself && !access::can_view_all()) {
+            throw new \moodle_exception('manage:selfmanager', 'local_reportlms');
+        }
+    }
+
+    /**
      * Name a manager for a unit, by user or by role.
      *
      * @param int $nodeid
@@ -1364,6 +1387,7 @@ class mapping {
      * @param int|null $roleid
      *
      * @return void
+     * @throws \moodle_exception When somebody names themselves, see {@see self::assert_not_self()}.
      */
     public static function add_manager(int $nodeid, ?int $userid, ?int $roleid): void {
         global $DB, $USER;
@@ -1371,6 +1395,8 @@ class mapping {
         if ($userid === null && $roleid === null) {
             return;
         }
+
+        self::assert_not_self($userid, $roleid);
 
         $existing = $DB->record_exists('local_reportlms_manager', [
             'nodeid' => $nodeid,
@@ -1593,6 +1619,7 @@ class mapping {
      * @param int $nodeid
      *
      * @return void
+     * @throws \moodle_exception When somebody moves their own naming, see {@see self::assert_not_self()}.
      */
     public static function move_manager(int $id, int $nodeid): void {
         global $DB, $USER;
@@ -1602,6 +1629,11 @@ class mapping {
         if (!$row || (int) $row->nodeid === $nodeid) {
             return;
         }
+
+        self::assert_not_self(
+            $row->userid === null ? null : (int) $row->userid,
+            $row->roleid === null ? null : (int) $row->roleid
+        );
 
         // The same person against the same unit twice is not a stronger
         // statement, it is a duplicate row. Moving onto one collapses into it.

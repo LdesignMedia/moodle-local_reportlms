@@ -156,6 +156,7 @@ $string['manage:removenamingconfirm'] = 'Remove the naming of {$a->who} on {$a->
 $string['manage:placeconfirm'] = 'Add {$a->count} people to {$a->unit}?<br /><br />They stay in this unit until somebody releases them, and their own profile field stops moving them. Check the number: a manager who is an ordinary participant on a site-wide course brings everybody on it.';
 $string['manage:hiddensource'] = 'This unit also gets people from a profile field that you are not allowed to see. That stays as it is when you save.';
 $string['manage:fieldhidden'] = 'Nothing was saved. You are not allowed to see one of the profile fields you chose.';
+$string['manage:selfmanager'] = 'You cannot make yourself the manager of a unit, because that would show you its report. Ask somebody who may see the whole organisation.';
 $string['manage:sources'] = 'Who is in this unit';
 $string['manage:sources_help'] = 'Everything below answers one question: which people belong to this unit. Courses, categories, cohorts, groups and profile values are only ways of naming a set of people. Choose two courses and everybody enrolled on either one joins the unit. It does not narrow the report to those courses: once somebody is in the unit, everything they do on every course they are on is reported.';
 $string['manage:fromcourses'] = 'Or everyone enrolled on these courses';
