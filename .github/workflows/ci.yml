@@ -2,9 +2,17 @@ name: ci
 
 on: [push, pull_request]
 
+permissions: {}
+
 jobs:
   ci:
-    uses: catalyst/catalyst-moodle-workflows/.github/workflows/ci.yml@main
+    # The shared workflow holds a release job that asks for contents: write, and
+    # GitHub refuses the whole run when the caller grants less. That job is turned
+    # off below. Nothing else is granted.
+    permissions:
+      contents: write
+    # Pinned to a commit, so a change over there cannot run here unread.
+    uses: catalyst/catalyst-moodle-workflows/.github/workflows/ci.yml@b4c6430dd5100f5a7cb69991520fa44455467de1 # main
     with:
       # No tests/behat directory. The surfaces worth driving through a browser
       # are the dashboard block and the embedded report, and both need a
@@ -14,6 +22,8 @@ jobs:
       # the moodle CLI in Docker rather than in CI, so the catalyst grunt runner
       # fails with "Unable to find local grunt".
       disable_grunt: true
+      # Releases go through camp-release.yml, never through this workflow.
+      enable_release: false
       # The plugin requires Moodle 4.5 and supports 4.5 to 5.1: exactly the
       # versions tested here.
       min_php: 8.1
